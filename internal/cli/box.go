@@ -75,6 +75,9 @@ type boxOpts struct {
 	keep     bool   // up: pin the box (never auto-deleted for disk space)
 	hot      bool   // pin: also keep the box on hot storage (never moved to cold)
 	deleted  bool   // ls: the boxes the host auto-deleted
+	// run: with no local daemon, run the command here when a box balancer
+	// (or the local fallback) sends the box to this machine.
+	localExec bool
 }
 
 // optDuration is a duration flag that knows whether it was given.
@@ -117,6 +120,7 @@ func boxFlags(fs *flag.FlagSet, o *opts) {
 	fs.StringVar(&o.box.pull, "pull", "", "sync: copy GUEST_PATH (relative to the box's work dir) back here")
 	fs.BoolVar(&o.box.noUp, "no-up", false, "ssh/run/sync: fail instead of bringing a stopped box up")
 	fs.BoolVar(&o.box.noSync, "no-sync", false, "run: do not sync the worktree first")
+	fs.BoolVar(&o.box.localExec, "local-exec", false, "run: when the box balancer (or client.json's localFallback) sends the box to this machine and it runs no daemon, run COMMAND here, without VM isolation (else exit 9)")
 	fs.BoolVar(&o.box.raw, "raw", false, "run: exec COMMAND as is (no login shell, no mise shims)")
 	fs.StringVar(&o.box.git, "git", "index", "sync/run: git metadata in the box: index (git ls-files/status work), full (this branch's history too), none")
 	e := &o.exec
@@ -235,7 +239,7 @@ func boxHint(err error) error {
 		ce.Message += "; the host is full: free capacity with `" + buildinfo.Name + " box ls` then `" + buildinfo.Name +
 			" box down PROJECT/INSTANCE` (or `box rm`), ask for less with --cpus/--memory/--disk, or queue longer with --wait 10m"
 	case domain.CodeUnavailable:
-		if !strings.Contains(ce.Message, "connect") {
+		if _, placed := ce.Details["decision"]; !placed && !strings.Contains(ce.Message, "connect") {
 			ce.Message += "; `" + buildinfo.Name + " connect --check` diagnoses the default host (`" +
 				buildinfo.Name + " client-config` shows it), then retry"
 		}
@@ -305,6 +309,11 @@ func runBoxCmd(ctx context.Context, s *session, o *opts, args []string) error {
 	ref, err := parseBoxRef(refArg)
 	if err != nil {
 		return err
+	}
+	if op := boxOperation(sub, o); op != "" {
+		if err := s.routeBox(ctx, o, op, ref); err != nil {
+			return err
+		}
 	}
 	switch sub {
 	case "up":
@@ -383,6 +392,29 @@ func runBoxCmd(ctx context.Context, s *session, o *opts, args []string) error {
 		return s.boxSync(ctx, o, ref, spec, false)
 	}
 	return usageErr("unknown box command %q: %s box %s", sub, buildinfo.Name, boxUsage)
+}
+
+// boxOperation is the davit.balancer.v1 operation of box subcommand sub
+// ("" when it is not one).
+func boxOperation(sub string, o *opts) string {
+	switch sub {
+	case "up":
+		return opUp
+	case "down":
+		return opDown
+	case "rm":
+		return opRm
+	case "ssh":
+		return opSSH
+	case "run":
+		return opRun
+	case "sync":
+		if o.box.pull != "" {
+			return opSyncPull
+		}
+		return opSyncPush
+	}
+	return ""
 }
 
 // boxVM returns a box's VM: not_found when there is none, invalid_state

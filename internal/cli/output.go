@@ -81,6 +81,8 @@ func ExitCode(c domain.Code) int {
 		return ExitTransport
 	case domain.CodeResourceExhausted, domain.CodePayloadTooLarge:
 		return ExitExhaustion
+	case codeLocalFallback:
+		return ExitLocalFallback
 	}
 	return ExitGeneral
 }

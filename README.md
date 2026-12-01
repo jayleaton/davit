@@ -87,6 +87,7 @@ URLs and open a VM's desktop in a browser. Setup: [docs/network.md](docs/network
 - [Quickstart](docs/quickstart.md): the 3 steps in detail, and day-to-day use.
 - [Troubleshooting](docs/troubleshooting.md): first-run errors and their fixes.
 - [Project boxes](docs/project-boxes.md): every box command, the setup detection, host capacity.
+- [Box balancer](docs/box-balancer.md): spread boxes over several hosts behind any load balancer (`davit.balancer.v1`).
 - [VMs and agents](docs/vms-and-agents.md): plain VMs, forks, snapshots, coding agents inside VMs, sharing, the desktop.
 - [Storage tiers](docs/storage-tiers.md): a second, larger disk for stopped boxes (cold storage), sizing, setup.
 - [CI runners](docs/ci-runners.md): GitHub Actions jobs, each in a fresh box on your host.
