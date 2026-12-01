@@ -292,6 +292,13 @@ How it works:
 
 With a tailnet configured, `--host NAME` keeps using the tailnet gateway.
 
+## Several hosts: a box balancer
+
+With more than one host, a box balancer can pick the host of each box command: `davit client-config
+--set-balancer URL` saves it, and `--set-fallbacks` and `--local-fallback` say what happens when it is down.
+A box stays on the host that holds it. The balancer protocol, the rules a balancer follows and a small example
+balancer are in [box-balancer.md](box-balancer.md). Without a balancer, boxes use the saved host as above.
+
 ## Measured
 
 Timings of `box run`, `up`, `down`, `sync` and image builds, with their hardware and sample counts, are in

@@ -45,6 +45,13 @@ func (s *session) boxImage(ctx context.Context, o *opts, args []string) error {
 	if args[0] == "rm" {
 		return s.imageRemove(ctx, o, project)
 	}
+	op := opImageUpdate
+	if args[0] == "build" {
+		op = opImageBuild
+	}
+	if err := s.routeBox(ctx, o, op, boxRef{project: project}); err != nil {
+		return err
+	}
 	return s.buildImage(ctx, o, project, args[0] == "build", true)
 }
 

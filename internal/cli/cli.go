@@ -115,11 +115,10 @@ type opts struct {
 	// events, webhook
 	events eventsOpts
 	// box; dial-stdio --socket; client-config
-	box         boxOpts
-	socket      string
-	clientHost  string
-	clientClear bool
-	connect     connectOpts
+	box     boxOpts
+	socket  string
+	client  clientConfigEdit
+	connect connectOpts
 }
 
 type session struct {
@@ -129,6 +128,9 @@ type session struct {
 	cl  *client
 	// workdirs caches vmWorkdir per VM for this invocation.
 	workdirs map[string]string
+	// router picks the host of a box placement (balancer.go); nil without
+	// a balancer or when an endpoint was given.
+	router *boxRouter
 }
 
 func newRequestID() string {
@@ -216,12 +218,19 @@ func Main(args []string, stdio Stdio) int {
 		fs.PrintDefaults()
 		return ExitOK
 	}
+	var router *boxRouter
 	if g.host == "" && !g.apiURLSet && !hostLocal[name] {
-		// No endpoint chosen: client.json's default host, if any.
-		if cc, _, err := loadClientConfig(); err != nil {
+		// No endpoint chosen: client.json's default host, if any; a box
+		// placement asks the box balancer first, when one is configured.
+		cc, _, err := loadClientConfig()
+		if err != nil {
 			return out.fail(err)
-		} else if cc.Host != "" {
-			g.host = cc.Host
+		}
+		g.host = cc.Host
+		if name == "box" {
+			if router = newBoxRouter(cc); router != nil && g.host == "" && len(cc.Fallbacks) > 0 {
+				g.host = cc.Fallbacks[0] // box ls, gc, pin: not placements
+			}
 		}
 	}
 	if g.host != "" {
@@ -242,7 +251,7 @@ func Main(args []string, stdio Stdio) int {
 	// `davit connect`, which a failed dial of the local socket says.
 	cl.noHost = !g.apiURLSet && !hostLocal[name]
 	ctx := context.Background()
-	if err := c.run(ctx, &session{g: g, out: out, io: stdio, cl: cl}, &o, pos); err != nil {
+	if err := c.run(ctx, &session{g: g, out: out, io: stdio, cl: cl, router: router}, &o, pos); err != nil {
 		var xs *exitStatus
 		if errors.As(err, &xs) {
 			if xs.msg != "" && !g.json {
@@ -368,7 +377,9 @@ Get started (on your laptop):
                        replaced), key auth (prints how to authorize the key, then waits),
                        davit on the host, saved as the default host (--via JUMP for a
                        jump box; --check re-verifies; --json)
-  client-config       show or change the saved default host (--set-host USER@HOST, --clear)
+  client-config       show or change the saved default host (--set-host USER@HOST, --clear), the box
+                       balancer (--set-balancer URL[,URL2], --clear-balancer; docs/box-balancer.md),
+                       --set-fallbacks H1,H2 and --local-fallback=true|false
 
 Project boxes (run your repository's commands on the host; "box --help" for each):
   box run [PROJECT[/INSTANCE]] -- CMD...
@@ -487,6 +498,7 @@ Host:
 
 --json prints one JSON object per line on stdout. Exit codes: 0 ok, 1 internal,
 2 usage, 3 authn, 4 authz, 5 not found, 6 conflict/unsupported, 7 transport or
-wait timeout, 8 resource exhaustion.
+wait timeout, 8 resource exhaustion, 9 local fallback (a box balancer sent the box to
+this machine, which runs no daemon; box run --local-exec runs the command here).
 `, buildinfo.Name, buildinfo.Version)
 }

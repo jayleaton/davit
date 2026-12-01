@@ -113,7 +113,8 @@ davit connect --check [--json]
   skips the SSH steps.
 - `davit status` is a repeatable check of this client's connection: endpoint, identity and one request.
   `davit doctor`, run on the host, checks the host's prerequisites.
-- `davit client-config` shows the saved host, and changes it (`--set-host HOST`, `--clear`).
+- `davit client-config` shows the saved host, and changes it (`--set-host HOST`, `--clear`). With several hosts,
+  it also saves a box balancer ([box-balancer.md](box-balancer.md)).
 - `--host` or `DAVIT_HOST` picks another host for one command. It accepts `user@host`, `ssh://…`, a tailnet name
   or an `https://` URL.
 
