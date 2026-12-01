@@ -140,7 +140,6 @@ type boxRouter struct {
 	fallbacks []string // client.json fallbacks, then host
 	local     bool     // client.json localFallback
 	token     string
-	localExec bool // --local-exec
 }
 
 // newBoxRouter is the router for client.json c, nil when no balancer is
